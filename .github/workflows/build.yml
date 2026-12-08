@@ -1,0 +1,32 @@
+name: build-exe
+on:
+  push:
+    branches: [main]
+    paths: ["CoordinatePaste.py", ".github/workflows/build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyautogui pyperclip pyinstaller
+      - run: pyinstaller --onefile --noconsole --name CoordinatePaste CoordinatePaste.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoordinatePaste
+          path: dist/CoordinatePaste.exe
+      - name: Commit exe
+        shell: bash
+        run: |
+          mkdir -p bin
+          cp dist/CoordinatePaste.exe bin/CoordinatePaste.exe
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add bin/CoordinatePaste.exe
+          git commit -m "Add built exe" || echo "no change"
+          git push
