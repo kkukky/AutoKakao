@@ -12,10 +12,10 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 
 # 단독으로 누를 수 있는 키 (표시 이름 -> pyautogui 키 이름)
-KEYS = {"ESC": "esc", "Enter": "enter", "Tab": "tab", "Space": "space", "Backspace": "backspace",
+KEYS = {"ESC": "esc", "Tab": "tab", "Space": "space", "Backspace": "backspace",
         "Delete": "delete", "F5": "f5", "↑": "up", "↓": "down", "←": "left", "→": "right"}
 APP_NAME = "좌표 붙여넣기 도우미"
 
@@ -86,16 +86,19 @@ class App:
         nb = ttk.Notebook(f3)
         nb.pack(fill="x", padx=8, pady=6)
 
-        # 탭 1: 입력하고 엔터
-        t1 = ttk.Frame(nb, padding=8); nb.add(t1, text="  입력 · 엔터  ")
-        ttk.Label(t1, text="위치를 클릭한 뒤 문구를 붙여넣습니다.   {복사값} = 드래그 복사한 값   /   문구를 비우면 엔터만 입력",
+        # 탭 1: 입력
+        t1 = ttk.Frame(nb, padding=8); nb.add(t1, text="  입력  ")
+        ttk.Label(t1, text="위치를 클릭한 뒤 문구를 붙여넣습니다.   {복사값} = 드래그 복사한 값",
                   foreground="#666").pack(anchor="w")
         self.txt = tk.Text(t1, height=3, font=("Malgun Gothic", 10))
         self.txt.pack(fill="x", pady=(4, 4))
         r = ttk.Frame(t1); r.pack(fill="x")
-        self.var_enter = tk.BooleanVar(value=True)
-        ttk.Checkbutton(r, text="붙여넣은 뒤 엔터", variable=self.var_enter).pack(side="left")
         ttk.Button(r, text="＋ 순서에 추가", command=self.add_paste_step).pack(side="right")
+
+        # 탭 2: 엔터
+        te = ttk.Frame(nb, padding=8); nb.add(te, text="  엔터  ")
+        ttk.Label(te, text="Enter 키를 한 번 누릅니다.", foreground="#666").pack(side="left")
+        ttk.Button(te, text="＋ 순서에 추가", command=self.add_enter_step).pack(side="right")
 
         # 탭 2: 클릭
         t2 = ttk.Frame(nb, padding=8); nb.add(t2, text="  클릭  ")
@@ -108,7 +111,7 @@ class App:
         ttk.Button(t3, text="＋ 순서에 추가", command=self.add_dclick_step).pack(side="right")
 
         # 탭 4: 키
-        t4 = ttk.Frame(nb, padding=8); nb.add(t4, text="  키 입력  ")
+        t4 = ttk.Frame(nb, padding=8); nb.add(t4, text="  키입력  ")
         ttk.Label(t4, text="키보드 키를 한 번 누릅니다.", foreground="#666").pack(side="left")
         self.v_key = tk.StringVar(value="ESC")
         ttk.Combobox(t4, textvariable=self.v_key, width=10, state="readonly",
@@ -271,16 +274,18 @@ class App:
     def add_paste_step(self):
         text = self.txt.get("1.0", "end").rstrip("\n")
         if not text.strip():
-            # 문구가 비어 있으면 엔터 키만 입력하는 단계
-            self.steps.append({"type": "enter"})
-            self._save(); self._refresh()
+            messagebox.showinfo(APP_NAME, "붙여넣을 문구를 입력하세요. (엔터만 필요하면 '엔터' 탭을 쓰세요)")
             return
         try:
             x, y = int(self.vx.get()), int(self.vy.get())
         except ValueError:
             messagebox.showinfo(APP_NAME, "X, Y는 숫자로 입력하세요.")
             return
-        self.steps.append({"type": "paste", "x": x, "y": y, "text": text, "enter": self.var_enter.get()})
+        self.steps.append({"type": "paste", "x": x, "y": y, "text": text, "enter": False})
+        self._save(); self._refresh()
+
+    def add_enter_step(self):
+        self.steps.append({"type": "enter"})
         self._save(); self._refresh()
 
     def add_key_step(self):
