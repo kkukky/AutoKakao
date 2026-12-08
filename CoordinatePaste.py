@@ -12,11 +12,33 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 
 # 단독으로 누를 수 있는 키 (표시 이름 -> pyautogui 키 이름)
 KEYS = {"ESC": "esc", "Tab": "tab", "Space": "space", "Backspace": "backspace",
         "Delete": "delete", "F5": "f5", "↑": "up", "↓": "down", "←": "left", "→": "right"}
+KEY_CHOICES = list(dict.fromkeys(list(KEYS) + [chr(c) for c in range(65, 91)]
+                                 + [str(n) for n in range(10)] + [f"F{n}" for n in range(1, 13)]))
+KEY_REV = {v: k for k, v in KEYS.items()}
+
+
+def build_key_step(ctrl, shift, alt, name):
+    """Ctrl/Alt/Shift + 키 조합 단계를 만든다. 알 수 없는 키면 None."""
+    name = name.strip()
+    if name in KEYS:
+        key, disp = KEYS[name], name
+    elif len(name) == 1:
+        key, disp = name.lower(), name.upper()
+    elif name.lower() in pyautogui.KEYBOARD_KEYS:
+        key, disp = name.lower(), name.upper()
+    else:
+        return None
+    mods, labels = [], []
+    for on, k, lab in ((ctrl, "ctrl", "Ctrl"), (alt, "alt", "Alt"), (shift, "shift", "Shift")):
+        if on:
+            mods.append(k)
+            labels.append(lab)
+    return {"type": "key", "label": "+".join(labels + [disp]), "keys": mods + [key]}
 APP_NAME = "좌표 붙여넣기 도우미"
 
 # 4K 등 배율이 있는 화면에서도 좌표가 어긋나지 않게 (Tk 생성 전에 호출)
@@ -112,10 +134,13 @@ class App:
 
         # 탭 4: 키
         t4 = ttk.Frame(nb, padding=8); nb.add(t4, text="  키입력  ")
-        ttk.Label(t4, text="키보드 키를 한 번 누릅니다.", foreground="#666").pack(side="left")
+        ttk.Label(t4, text="키보드 키를 누릅니다. (Ctrl 체크 + C = Ctrl+C)", foreground="#666").pack(side="left")
+        self.k_ctrl, self.k_alt, self.k_shift = tk.BooleanVar(), tk.BooleanVar(), tk.BooleanVar()
+        ttk.Checkbutton(t4, text="Ctrl", variable=self.k_ctrl).pack(side="left", padx=(12, 2))
+        ttk.Checkbutton(t4, text="Alt", variable=self.k_alt).pack(side="left", padx=2)
+        ttk.Checkbutton(t4, text="Shift", variable=self.k_shift).pack(side="left", padx=(2, 6))
         self.v_key = tk.StringVar(value="ESC")
-        ttk.Combobox(t4, textvariable=self.v_key, width=10, state="readonly",
-                     values=list(KEYS.keys())).pack(side="left", padx=8)
+        ttk.Combobox(t4, textvariable=self.v_key, width=10, values=KEY_CHOICES).pack(side="left", padx=4)
         ttk.Button(t4, text="＋ 순서에 추가", command=self.add_key_step).pack(side="right")
 
         # ③ 순서
@@ -285,10 +310,12 @@ class App:
         self._save(); self._refresh()
 
     def add_key_step(self):
-        label = self.v_key.get()
-        if label in KEYS:
-            self.steps.append({"type": "key", "label": label, "key": KEYS[label]})
-            self._save(); self._refresh()
+        step = build_key_step(self.k_ctrl.get(), self.k_shift.get(), self.k_alt.get(), self.v_key.get())
+        if not step:
+            messagebox.showinfo(APP_NAME, "알 수 없는 키입니다. 목록에서 고르거나 글자 한 개를 입력하세요.")
+            return
+        self.steps.append(step)
+        self._save(); self._refresh()
 
     def add_dclick_step(self):
         try:
@@ -359,7 +386,10 @@ class App:
             num_row(row, "끝 X", "x2"); num_row(row, "끝 Y", "y2")
         txt = None
         v_enter = tk.BooleanVar(value=s.get("enter", False))
-        v_key = tk.StringVar(value=s.get("label", "ESC"))
+        ks = s.get("keys") or [s.get("key", "esc")]
+        v_key = tk.StringVar(value=KEY_REV.get(ks[-1], ks[-1].upper()))
+        e_ctrl, e_alt, e_shift = (tk.BooleanVar(value="ctrl" in ks), tk.BooleanVar(value="alt" in ks),
+                                  tk.BooleanVar(value="shift" in ks))
         if t == "paste":
             ttk.Label(body, text="붙여넣을 문구").pack(anchor="w", pady=(6, 0))
             txt = tk.Text(body, height=5, width=48, font=("Malgun Gothic", 10))
@@ -368,9 +398,11 @@ class App:
             ttk.Checkbutton(body, text="붙여넣은 뒤 엔터", variable=v_enter).pack(anchor="w", pady=4)
         if t == "key":
             row = ttk.Frame(body); row.pack(fill="x", pady=3)
+            ttk.Checkbutton(row, text="Ctrl", variable=e_ctrl).pack(side="left", padx=2)
+            ttk.Checkbutton(row, text="Alt", variable=e_alt).pack(side="left", padx=2)
+            ttk.Checkbutton(row, text="Shift", variable=e_shift).pack(side="left", padx=(2, 8))
             ttk.Label(row, text="키").pack(side="left")
-            ttk.Combobox(row, textvariable=v_key, width=10, state="readonly",
-                         values=list(KEYS.keys())).pack(side="left", padx=4)
+            ttk.Combobox(row, textvariable=v_key, width=10, values=KEY_CHOICES).pack(side="left", padx=4)
 
         def ok():
             try:
@@ -384,8 +416,11 @@ class App:
                         return
                     new["enter"] = v_enter.get()
                 if t == "key":
-                    new["label"] = v_key.get()
-                    new["key"] = KEYS[new["label"]]
+                    ks2 = build_key_step(e_ctrl.get(), e_shift.get(), e_alt.get(), v_key.get())
+                    if not ks2:
+                        messagebox.showinfo(APP_NAME, "알 수 없는 키입니다.", parent=dlg)
+                        return
+                    new = ks2
             except ValueError:
                 messagebox.showinfo(APP_NAME, "좌표는 숫자로 입력하세요.", parent=dlg)
                 return
@@ -471,7 +506,11 @@ class App:
             pyautogui.press("enter")
             return
         if s["type"] == "key":
-            pyautogui.press(s["key"])
+            ks = s.get("keys") or [s["key"]]
+            if len(ks) > 1:
+                pyautogui.hotkey(*ks)
+            else:
+                pyautogui.press(ks[0])
             return
         if s["type"] == "dclick":
             pyautogui.doubleClick(s["x"], s["y"])
