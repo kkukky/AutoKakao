@@ -12,7 +12,7 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 # 단독으로 누를 수 있는 키 (표시 이름 -> pyautogui 키 이름)
 KEYS = {"ESC": "esc", "Tab": "tab", "Space": "space", "Backspace": "backspace",
@@ -39,8 +39,8 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title(f"{APP_NAME}  v{VERSION}")
-        root.geometry("900x640")
-        root.minsize(880, 600)
+        root.geometry("1000x640")
+        root.minsize(980, 600)
 
         self.steps = []
         self.running = False
@@ -89,7 +89,8 @@ class App:
         self.var_enter = tk.BooleanVar(value=True)
         ttk.Checkbutton(r, text="붙여넣은 뒤 엔터", variable=self.var_enter).pack(side="left")
         ttk.Button(r, text="＋ 순서에 추가", command=self.add_paste_step).pack(side="left", padx=(10, 4))
-        ttk.Button(r, text="＋ 클릭만 추가", command=self.add_click_step).pack(side="left", padx=(0, 10))
+        ttk.Button(r, text="＋ 클릭만 추가", command=self.add_click_step).pack(side="left", padx=(0, 4))
+        ttk.Button(r, text="＋ 더블클릭 추가", command=self.add_dclick_step).pack(side="left", padx=(0, 10))
         self.v_key = tk.StringVar(value="ESC")
         ttk.Combobox(r, textvariable=self.v_key, width=9, state="readonly",
                      values=list(KEYS.keys())).pack(side="left")
@@ -147,6 +148,8 @@ class App:
                 vals = (i + 1, "드래그 복사", f'({s["x1"]},{s["y1"]}) → ({s["x2"]},{s["y2"]})', "드래그 후 Ctrl+C", "—")
             elif s["type"] == "click":
                 vals = (i + 1, "클릭만", f'({s["x"]},{s["y"]})', "", "—")
+            elif s["type"] == "dclick":
+                vals = (i + 1, "더블클릭", f'({s["x"]},{s["y"]})', "", "—")
             elif s["type"] == "key":
                 vals = (i + 1, "키 입력", "", s["label"], "—")
             elif s["type"] == "enter":
@@ -262,6 +265,15 @@ class App:
             self.steps.append({"type": "key", "label": label, "key": KEYS[label]})
             self._save(); self._refresh()
 
+    def add_dclick_step(self):
+        try:
+            x, y = int(self.vx.get()), int(self.vy.get())
+        except ValueError:
+            messagebox.showinfo(APP_NAME, "X, Y는 숫자로 입력하세요.")
+            return
+        self.steps.append({"type": "dclick", "x": x, "y": y})
+        self._save(); self._refresh()
+
     def add_click_step(self):
         try:
             x, y = int(self.vx.get()), int(self.vy.get())
@@ -355,6 +367,9 @@ class App:
             return
         if s["type"] == "key":
             pyautogui.press(s["key"])
+            return
+        if s["type"] == "dclick":
+            pyautogui.doubleClick(s["x"], s["y"])
             return
         if s["type"] == "click":
             pyautogui.click(s["x"], s["y"])
