@@ -12,7 +12,7 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 APP_NAME = "좌표 붙여넣기 도우미"
 
 # 4K 등 배율이 있는 화면에서도 좌표가 어긋나지 않게 (Tk 생성 전에 호출)
@@ -77,14 +77,15 @@ class App:
         self.btn_drag_re = ttk.Button(r, text="다시 지정", command=self.pick_drag)
 
         # ② 문구
-        f3 = ttk.LabelFrame(self.root, text="② 붙여넣을 문구  (앞에서 드래그 복사한 값은 {복사값} 으로 넣을 수 있어요)")
+        f3 = ttk.LabelFrame(self.root, text="② 붙여넣을 문구  ({복사값}=드래그 복사한 값 / 문구를 비우고 추가하면 엔터만 입력)")
         f3.pack(fill="x", **pad)
         self.txt = tk.Text(f3, height=3, font=("Malgun Gothic", 10))
         self.txt.pack(fill="x", padx=8, pady=(6, 2))
         r = ttk.Frame(f3); r.pack(fill="x", padx=8, pady=(2, 6))
         self.var_enter = tk.BooleanVar(value=True)
         ttk.Checkbutton(r, text="붙여넣은 뒤 엔터", variable=self.var_enter).pack(side="left")
-        ttk.Button(r, text="＋ 순서에 추가", command=self.add_paste_step).pack(side="left", padx=10)
+        ttk.Button(r, text="＋ 순서에 추가", command=self.add_paste_step).pack(side="left", padx=(10, 4))
+        ttk.Button(r, text="＋ 클릭만 추가", command=self.add_click_step).pack(side="left", padx=(0, 10))
         ttk.Button(r, text="선택 삭제", command=self.del_step).pack(side="left")
         ttk.Button(r, text="▲", width=3, command=lambda: self.move_step(-1)).pack(side="left", padx=(10, 2))
         ttk.Button(r, text="▼", width=3, command=lambda: self.move_step(1)).pack(side="left")
@@ -136,6 +137,10 @@ class App:
         for i, s in enumerate(self.steps):
             if s["type"] == "drag":
                 vals = (i + 1, "드래그 복사", f'({s["x1"]},{s["y1"]}) → ({s["x2"]},{s["y2"]})', "드래그 후 Ctrl+C", "—")
+            elif s["type"] == "click":
+                vals = (i + 1, "클릭만", f'({s["x"]},{s["y"]})', "", "—")
+            elif s["type"] == "enter":
+                vals = (i + 1, "엔터만", "", "", "✔")
             else:
                 t = s["text"].replace("\n", " ")
                 vals = (i + 1, "클릭·붙여넣기", f'({s["x"]},{s["y"]})', t if len(t) < 40 else t[:40] + "…", "✔" if s["enter"] else "—")
@@ -229,7 +234,9 @@ class App:
     def add_paste_step(self):
         text = self.txt.get("1.0", "end").rstrip("\n")
         if not text.strip():
-            messagebox.showinfo(APP_NAME, "붙여넣을 문구를 입력하세요.")
+            # 문구가 비어 있으면 엔터 키만 입력하는 단계
+            self.steps.append({"type": "enter"})
+            self._save(); self._refresh()
             return
         try:
             x, y = int(self.vx.get()), int(self.vy.get())
@@ -237,6 +244,15 @@ class App:
             messagebox.showinfo(APP_NAME, "X, Y는 숫자로 입력하세요.")
             return
         self.steps.append({"type": "paste", "x": x, "y": y, "text": text, "enter": self.var_enter.get()})
+        self._save(); self._refresh()
+
+    def add_click_step(self):
+        try:
+            x, y = int(self.vx.get()), int(self.vy.get())
+        except ValueError:
+            messagebox.showinfo(APP_NAME, "X, Y는 숫자로 입력하세요.")
+            return
+        self.steps.append({"type": "click", "x": x, "y": y})
         self._save(); self._refresh()
 
     def _selected(self):
@@ -318,6 +334,12 @@ class App:
                               self.btn_go.config(state="normal"), self.btn_stop.config(state="disabled")))
 
     def _do(self, s):
+        if s["type"] == "enter":
+            pyautogui.press("enter")
+            return
+        if s["type"] == "click":
+            pyautogui.click(s["x"], s["y"])
+            return
         if s["type"] == "drag":
             pyperclip.copy("")
             pyautogui.moveTo(s["x1"], s["y1"])
