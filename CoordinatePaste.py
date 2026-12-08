@@ -12,7 +12,7 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 
 # 단독으로 누를 수 있는 키 (표시 이름 -> pyautogui 키 이름)
 KEYS = {"ESC": "esc", "Tab": "tab", "Space": "space", "Backspace": "backspace",
@@ -81,14 +81,14 @@ class App:
         self.btn_drag_re = ttk.Button(r, text="다시 지정", command=self.pick_drag)
 
         # ② 문구
-        f3 = ttk.LabelFrame(self.root, text="② 단계 추가  (위 ①에서 지정한 X, Y 위치를 사용합니다)")
+        f3 = ttk.LabelFrame(self.root, text="② 단계 추가  (클릭·더블클릭은 위 ①에서 지정한 X, Y 위치를 사용합니다)")
         f3.pack(fill="x", **pad)
         nb = ttk.Notebook(f3)
         nb.pack(fill="x", padx=8, pady=6)
 
         # 탭 1: 입력
         t1 = ttk.Frame(nb, padding=8); nb.add(t1, text="  입력  ")
-        ttk.Label(t1, text="위치를 클릭한 뒤 문구를 붙여넣습니다.   {복사값} = 드래그 복사한 값",
+        ttk.Label(t1, text="클릭 없이 지금 커서가 있는 곳에 문구를 붙여넣습니다.   {복사값} = 드래그 복사한 값",
                   foreground="#666").pack(anchor="w")
         self.txt = tk.Text(t1, height=3, font=("Malgun Gothic", 10))
         self.txt.pack(fill="x", pady=(4, 4))
@@ -183,7 +183,8 @@ class App:
                 vals = (i + 1, "엔터만", "", "", "✔")
             else:
                 t = s["text"].replace("\n", " ")
-                vals = (i + 1, "클릭·붙여넣기", f'({s["x"]},{s["y"]})', t if len(t) < 40 else t[:40] + "…", "✔" if s["enter"] else "—")
+                pos = f'({s["x"]},{s["y"]})' if "x" in s else ""
+                vals = (i + 1, "클릭·입력" if "x" in s else "입력", pos, t if len(t) < 40 else t[:40] + "…", "✔" if s["enter"] else "—")
             self.tree.insert("", "end", iid=str(i), values=vals, tags=("run",) if i == running_idx else ())
 
     # ---------------- 좌표 지정 ----------------
@@ -276,12 +277,7 @@ class App:
         if not text.strip():
             messagebox.showinfo(APP_NAME, "붙여넣을 문구를 입력하세요. (엔터만 필요하면 '엔터' 탭을 쓰세요)")
             return
-        try:
-            x, y = int(self.vx.get()), int(self.vy.get())
-        except ValueError:
-            messagebox.showinfo(APP_NAME, "X, Y는 숫자로 입력하세요.")
-            return
-        self.steps.append({"type": "paste", "x": x, "y": y, "text": text, "enter": False})
+        self.steps.append({"type": "paste", "text": text, "enter": False})
         self._save(); self._refresh()
 
     def add_enter_step(self):
@@ -353,7 +349,7 @@ class App:
             ttk.Label(parent, text=label).pack(side="left")
             ttk.Entry(parent, textvariable=v, width=7).pack(side="left", padx=(2, 10))
 
-        if t in ("paste", "click", "dclick"):
+        if t in ("click", "dclick") or (t == "paste" and "x" in s):
             row = ttk.Frame(body); row.pack(fill="x", pady=3)
             num_row(row, "X", "x"); num_row(row, "Y", "y")
         if t == "drag":
@@ -494,7 +490,8 @@ class App:
             return
         text = s["text"].replace("{복사값}", self.last_copied)
         pyperclip.copy(text)
-        pyautogui.click(s["x"], s["y"])
+        if "x" in s:   # 예전 버전에서 만든 단계는 클릭 후 붙여넣기
+            pyautogui.click(s["x"], s["y"])
         time.sleep(0.2)
         pyautogui.hotkey("ctrl", "v")
         time.sleep(0.2)
