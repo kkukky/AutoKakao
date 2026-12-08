@@ -12,7 +12,11 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
+
+# 단독으로 누를 수 있는 키 (표시 이름 -> pyautogui 키 이름)
+KEYS = {"ESC": "esc", "Tab": "tab", "Space": "space", "Backspace": "backspace",
+        "Delete": "delete", "F5": "f5", "↑": "up", "↓": "down", "←": "left", "→": "right"}
 APP_NAME = "좌표 붙여넣기 도우미"
 
 # 4K 등 배율이 있는 화면에서도 좌표가 어긋나지 않게 (Tk 생성 전에 호출)
@@ -35,8 +39,8 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title(f"{APP_NAME}  v{VERSION}")
-        root.geometry("760x640")
-        root.minsize(700, 600)
+        root.geometry("900x640")
+        root.minsize(880, 600)
 
         self.steps = []
         self.running = False
@@ -86,6 +90,10 @@ class App:
         ttk.Checkbutton(r, text="붙여넣은 뒤 엔터", variable=self.var_enter).pack(side="left")
         ttk.Button(r, text="＋ 순서에 추가", command=self.add_paste_step).pack(side="left", padx=(10, 4))
         ttk.Button(r, text="＋ 클릭만 추가", command=self.add_click_step).pack(side="left", padx=(0, 10))
+        self.v_key = tk.StringVar(value="ESC")
+        ttk.Combobox(r, textvariable=self.v_key, width=9, state="readonly",
+                     values=list(KEYS.keys())).pack(side="left")
+        ttk.Button(r, text="＋ 키 추가", command=self.add_key_step).pack(side="left", padx=(4, 10))
         ttk.Button(r, text="선택 삭제", command=self.del_step).pack(side="left")
         ttk.Button(r, text="▲", width=3, command=lambda: self.move_step(-1)).pack(side="left", padx=(10, 2))
         ttk.Button(r, text="▼", width=3, command=lambda: self.move_step(1)).pack(side="left")
@@ -139,6 +147,8 @@ class App:
                 vals = (i + 1, "드래그 복사", f'({s["x1"]},{s["y1"]}) → ({s["x2"]},{s["y2"]})', "드래그 후 Ctrl+C", "—")
             elif s["type"] == "click":
                 vals = (i + 1, "클릭만", f'({s["x"]},{s["y"]})', "", "—")
+            elif s["type"] == "key":
+                vals = (i + 1, "키 입력", "", s["label"], "—")
             elif s["type"] == "enter":
                 vals = (i + 1, "엔터만", "", "", "✔")
             else:
@@ -246,6 +256,12 @@ class App:
         self.steps.append({"type": "paste", "x": x, "y": y, "text": text, "enter": self.var_enter.get()})
         self._save(); self._refresh()
 
+    def add_key_step(self):
+        label = self.v_key.get()
+        if label in KEYS:
+            self.steps.append({"type": "key", "label": label, "key": KEYS[label]})
+            self._save(); self._refresh()
+
     def add_click_step(self):
         try:
             x, y = int(self.vx.get()), int(self.vy.get())
@@ -336,6 +352,9 @@ class App:
     def _do(self, s):
         if s["type"] == "enter":
             pyautogui.press("enter")
+            return
+        if s["type"] == "key":
+            pyautogui.press(s["key"])
             return
         if s["type"] == "click":
             pyautogui.click(s["x"], s["y"])
