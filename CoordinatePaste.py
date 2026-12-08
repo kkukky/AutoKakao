@@ -12,7 +12,7 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 # 단독으로 누를 수 있는 키 (표시 이름 -> pyautogui 키 이름)
 KEYS = {"ESC": "esc", "Tab": "tab", "Space": "space", "Backspace": "backspace",
@@ -39,8 +39,8 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title(f"{APP_NAME}  v{VERSION}")
-        root.geometry("1000x640")
-        root.minsize(980, 600)
+        root.geometry("960x680")
+        root.minsize(940, 640)
 
         self.steps = []
         self.running = False
@@ -95,9 +95,6 @@ class App:
         ttk.Combobox(r, textvariable=self.v_key, width=9, state="readonly",
                      values=list(KEYS.keys())).pack(side="left")
         ttk.Button(r, text="＋ 키 추가", command=self.add_key_step).pack(side="left", padx=(4, 10))
-        ttk.Button(r, text="선택 삭제", command=self.del_step).pack(side="left")
-        ttk.Button(r, text="▲", width=3, command=lambda: self.move_step(-1)).pack(side="left", padx=(10, 2))
-        ttk.Button(r, text="▼", width=3, command=lambda: self.move_step(1)).pack(side="left")
 
         # ③ 순서
         f4 = ttk.LabelFrame(self.root, text="③ 실행 순서")
@@ -109,6 +106,14 @@ class App:
             self.tree.column(c, width=w, anchor="w")
         self.tree.pack(fill="both", expand=True, padx=8, pady=6)
         self.tree.tag_configure("run", background="#bbf7d0")
+        self.tree.bind("<Double-1>", lambda e: self.edit_step())
+
+        r = ttk.Frame(f4); r.pack(fill="x", padx=8, pady=(0, 6))
+        ttk.Button(r, text="✎ 수정 (더블클릭)", command=self.edit_step).pack(side="left")
+        ttk.Button(r, text="선택 삭제", command=self.del_step).pack(side="left", padx=6)
+        ttk.Button(r, text="전체 삭제", command=self.clear_steps).pack(side="left")
+        ttk.Button(r, text="▲", width=3, command=lambda: self.move_step(-1)).pack(side="left", padx=(14, 2))
+        ttk.Button(r, text="▼", width=3, command=lambda: self.move_step(1)).pack(side="left")
 
         r = ttk.Frame(f4); r.pack(fill="x", padx=8, pady=(0, 8))
         self.v_rep, self.v_gap, self.v_wait = tk.StringVar(value="1"), tk.StringVar(value="0.5"), tk.StringVar(value="3")
@@ -292,6 +297,86 @@ class App:
         if i is not None:
             del self.steps[i]
             self._save(); self._refresh()
+
+    def clear_steps(self):
+        if not self.steps:
+            return
+        if messagebox.askyesno(APP_NAME, f"실행 순서 {len(self.steps)}개를 모두 삭제할까요?"):
+            self.steps = []
+            self._save(); self._refresh()
+
+    def edit_step(self):
+        i = self._selected()
+        if i is None:
+            messagebox.showinfo(APP_NAME, "수정할 단계를 목록에서 선택하세요.")
+            return
+        s = self.steps[i]
+        t = s["type"]
+        if t == "enter":
+            messagebox.showinfo(APP_NAME, "'엔터만' 단계는 수정할 내용이 없습니다. 삭제 후 다시 추가하세요.")
+            return
+
+        dlg = tk.Toplevel(self.root)
+        dlg.title(f"{i + 1}번 단계 수정")
+        dlg.transient(self.root)
+        dlg.grab_set()
+        body = ttk.Frame(dlg, padding=12); body.pack(fill="both", expand=True)
+        vars_ = {}
+
+        def num_row(parent, label, key):
+            v = tk.StringVar(value=str(s[key]))
+            vars_[key] = v
+            ttk.Label(parent, text=label).pack(side="left")
+            ttk.Entry(parent, textvariable=v, width=7).pack(side="left", padx=(2, 10))
+
+        if t in ("paste", "click", "dclick"):
+            row = ttk.Frame(body); row.pack(fill="x", pady=3)
+            num_row(row, "X", "x"); num_row(row, "Y", "y")
+        if t == "drag":
+            row = ttk.Frame(body); row.pack(fill="x", pady=3)
+            num_row(row, "시작 X", "x1"); num_row(row, "시작 Y", "y1")
+            row = ttk.Frame(body); row.pack(fill="x", pady=3)
+            num_row(row, "끝 X", "x2"); num_row(row, "끝 Y", "y2")
+        txt = None
+        v_enter = tk.BooleanVar(value=s.get("enter", False))
+        v_key = tk.StringVar(value=s.get("label", "ESC"))
+        if t == "paste":
+            ttk.Label(body, text="붙여넣을 문구").pack(anchor="w", pady=(6, 0))
+            txt = tk.Text(body, height=5, width=48, font=("Malgun Gothic", 10))
+            txt.pack(fill="x")
+            txt.insert("1.0", s["text"])
+            ttk.Checkbutton(body, text="붙여넣은 뒤 엔터", variable=v_enter).pack(anchor="w", pady=4)
+        if t == "key":
+            row = ttk.Frame(body); row.pack(fill="x", pady=3)
+            ttk.Label(row, text="키").pack(side="left")
+            ttk.Combobox(row, textvariable=v_key, width=10, state="readonly",
+                         values=list(KEYS.keys())).pack(side="left", padx=4)
+
+        def ok():
+            try:
+                new = dict(s)
+                for k, v in vars_.items():
+                    new[k] = int(v.get())
+                if t == "paste":
+                    new["text"] = txt.get("1.0", "end").rstrip("\n")
+                    if not new["text"].strip():
+                        messagebox.showinfo(APP_NAME, "문구가 비어 있습니다.", parent=dlg)
+                        return
+                    new["enter"] = v_enter.get()
+                if t == "key":
+                    new["label"] = v_key.get()
+                    new["key"] = KEYS[new["label"]]
+            except ValueError:
+                messagebox.showinfo(APP_NAME, "좌표는 숫자로 입력하세요.", parent=dlg)
+                return
+            self.steps[i] = new
+            self._save(); self._refresh()
+            self.tree.selection_set(str(i))
+            dlg.destroy()
+
+        row = ttk.Frame(body); row.pack(fill="x", pady=(10, 0))
+        ttk.Button(row, text="취소", command=dlg.destroy).pack(side="right")
+        ttk.Button(row, text="저장", command=ok).pack(side="right", padx=6)
 
     def move_step(self, d):
         i = self._selected()
