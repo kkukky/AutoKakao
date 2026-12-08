@@ -12,10 +12,10 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 # 단독으로 누를 수 있는 키 (표시 이름 -> pyautogui 키 이름)
-KEYS = {"ESC": "esc", "Tab": "tab", "Space": "space", "Backspace": "backspace",
+KEYS = {"ESC": "esc", "Enter": "enter", "Tab": "tab", "Space": "space", "Backspace": "backspace",
         "Delete": "delete", "F5": "f5", "↑": "up", "↓": "down", "←": "left", "→": "right"}
 APP_NAME = "좌표 붙여넣기 도우미"
 
@@ -39,8 +39,8 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title(f"{APP_NAME}  v{VERSION}")
-        root.geometry("960x680")
-        root.minsize(940, 640)
+        root.geometry("860x720")
+        root.minsize(820, 680)
 
         self.steps = []
         self.running = False
@@ -81,20 +81,39 @@ class App:
         self.btn_drag_re = ttk.Button(r, text="다시 지정", command=self.pick_drag)
 
         # ② 문구
-        f3 = ttk.LabelFrame(self.root, text="② 붙여넣을 문구  ({복사값}=드래그 복사한 값 / 문구를 비우고 추가하면 엔터만 입력)")
+        f3 = ttk.LabelFrame(self.root, text="② 단계 추가  (위 ①에서 지정한 X, Y 위치를 사용합니다)")
         f3.pack(fill="x", **pad)
-        self.txt = tk.Text(f3, height=3, font=("Malgun Gothic", 10))
-        self.txt.pack(fill="x", padx=8, pady=(6, 2))
-        r = ttk.Frame(f3); r.pack(fill="x", padx=8, pady=(2, 6))
+        nb = ttk.Notebook(f3)
+        nb.pack(fill="x", padx=8, pady=6)
+
+        # 탭 1: 입력하고 엔터
+        t1 = ttk.Frame(nb, padding=8); nb.add(t1, text="  입력 · 엔터  ")
+        ttk.Label(t1, text="위치를 클릭한 뒤 문구를 붙여넣습니다.   {복사값} = 드래그 복사한 값   /   문구를 비우면 엔터만 입력",
+                  foreground="#666").pack(anchor="w")
+        self.txt = tk.Text(t1, height=3, font=("Malgun Gothic", 10))
+        self.txt.pack(fill="x", pady=(4, 4))
+        r = ttk.Frame(t1); r.pack(fill="x")
         self.var_enter = tk.BooleanVar(value=True)
         ttk.Checkbutton(r, text="붙여넣은 뒤 엔터", variable=self.var_enter).pack(side="left")
-        ttk.Button(r, text="＋ 순서에 추가", command=self.add_paste_step).pack(side="left", padx=(10, 4))
-        ttk.Button(r, text="＋ 클릭만 추가", command=self.add_click_step).pack(side="left", padx=(0, 4))
-        ttk.Button(r, text="＋ 더블클릭 추가", command=self.add_dclick_step).pack(side="left", padx=(0, 10))
+        ttk.Button(r, text="＋ 순서에 추가", command=self.add_paste_step).pack(side="right")
+
+        # 탭 2: 클릭
+        t2 = ttk.Frame(nb, padding=8); nb.add(t2, text="  클릭  ")
+        ttk.Label(t2, text="①에서 지정한 위치를 한 번 클릭합니다.", foreground="#666").pack(side="left")
+        ttk.Button(t2, text="＋ 순서에 추가", command=self.add_click_step).pack(side="right")
+
+        # 탭 3: 더블클릭
+        t3 = ttk.Frame(nb, padding=8); nb.add(t3, text="  더블클릭  ")
+        ttk.Label(t3, text="①에서 지정한 위치를 두 번 클릭합니다.", foreground="#666").pack(side="left")
+        ttk.Button(t3, text="＋ 순서에 추가", command=self.add_dclick_step).pack(side="right")
+
+        # 탭 4: 키
+        t4 = ttk.Frame(nb, padding=8); nb.add(t4, text="  키 입력  ")
+        ttk.Label(t4, text="키보드 키를 한 번 누릅니다.", foreground="#666").pack(side="left")
         self.v_key = tk.StringVar(value="ESC")
-        ttk.Combobox(r, textvariable=self.v_key, width=9, state="readonly",
-                     values=list(KEYS.keys())).pack(side="left")
-        ttk.Button(r, text="＋ 키 추가", command=self.add_key_step).pack(side="left", padx=(4, 10))
+        ttk.Combobox(t4, textvariable=self.v_key, width=10, state="readonly",
+                     values=list(KEYS.keys())).pack(side="left", padx=8)
+        ttk.Button(t4, text="＋ 순서에 추가", command=self.add_key_step).pack(side="right")
 
         # ③ 순서
         f4 = ttk.LabelFrame(self.root, text="③ 실행 순서")
